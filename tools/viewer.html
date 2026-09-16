@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Northstar Wallet — 3D Viewer</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #eef2f7; color: #223; font: 14px/1.4 system-ui, sans-serif; }
+    #bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 2;
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      padding: 10px 14px; background: rgba(255,255,255,.95); border-bottom: 1px solid #cfd8e6;
+    }
+    #bar strong { margin-right: 8px; color: #102040; }
+    button {
+      background: #fff; color: #203050; border: 1px solid #b8c6da;
+      border-radius: 6px; padding: 6px 12px; cursor: pointer;
+    }
+    button.active, button:hover { background: #2f6fed; color: #fff; border-color: #2f6fed; }
+    #status { margin-left: auto; color: #5a6a80; font-size: 12px; }
+    #c { position: fixed; inset: 48px 0 0 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <strong>Northstar Wallet</strong>
+    <button data-model="stowed" class="active">Stowed</button>
+    <button data-model="deployed">Deployed</button>
+    <button data-model="sealed">Sealed</button>
+    <span id="status">loading…</span>
+  </div>
+  <div id="c"></div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const host = document.getElementById('c');
+    const status = document.getElementById('status');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xeef2f7);
+
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 5000);
+    camera.position.set(180, 120, 220);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 20, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
+    const key = new THREE.DirectionalLight(0xffffff, 1.35);
+    key.position.set(120, 180, 100);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+    fill.position.set(-100, 40, -80);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.45);
+    rim.position.set(0, -80, 120);
+    scene.add(rim);
+
+    const grid = new THREE.GridHelper(400, 40, 0xa8b8cc, 0xd5dde8);
+    grid.position.y = -140;
+    scene.add(grid);
+
+    const loader = new GLTFLoader();
+    let current = null;
+
+    function fit(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const max = Math.max(size.x, size.y, size.z);
+      controls.target.copy(center);
+      camera.position.copy(center).add(new THREE.Vector3(max * 1.4, max * 0.9, max * 1.6));
+      camera.near = max / 100;
+      camera.far = max * 20;
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function makeBagSeeThrough(root) {
+      // Sealed state: wallet is inside the pouch. Soften bag materials so the
+      // amber wallet reads through the blue shell.
+      root.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          const c = m.color;
+          if (!c) return;
+          const isBagBlue = c.b > 0.45 && c.b > c.r + 0.15;
+          if (!isBagBlue) return;
+          m.transparent = true;
+          m.opacity = 0.38;
+          m.depthWrite = false;
+          m.side = THREE.DoubleSide;
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    async function load(name) {
+      status.textContent = `loading ${name}…`;
+      if (current) {
+        scene.remove(current);
+        current.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach(m => m.dispose());
+          }
+        });
+        current = null;
+      }
+      const url = `/export/gltf/northstar_wallet_${name}.glb?v=3`;
+      const gltf = await loader.loadAsync(url);
+      current = gltf.scene;
+      if (name === 'sealed') makeBagSeeThrough(current);
+      scene.add(current);
+      fit(current);
+      status.textContent = name === 'sealed'
+        ? 'sealed · wallet inside dry bag · drag to orbit'
+        : `${name} · drag to orbit · scroll to zoom`;
+    }
+
+    document.querySelectorAll('#bar button[data-model]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#bar button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        load(btn.dataset.model);
+      });
+    });
+
+    function resize() {
+      const w = host.clientWidth, h = host.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    // Default to sealed so the enclosed wallet is visible; #hash deep-links work too.
+    const hash = location.hash.replace('#', '');
+    const initial = ['stowed', 'deployed', 'sealed'].includes(hash) ? hash : 'sealed';
+    document.querySelectorAll('#bar button').forEach(b => {
+      b.classList.toggle('active', b.dataset.model === initial);
+    });
+    load(initial);
+
+    (function loop() {
+      requestAnimationFrame(loop);
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>

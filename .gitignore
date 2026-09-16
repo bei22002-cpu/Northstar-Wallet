@@ -1,0 +1,11 @@
+# generated CAD output - rebuild with `python -m cad.build`
+export/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+.netlify
+.DS_Store

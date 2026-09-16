@@ -1,0 +1,12 @@
+# CAD model of the Northstar roll-top wallet
+# Python 3.11+ (developed on 3.13)
+
+cadquery==2.8.0        # B-rep modelling on the OpenCascade kernel, STEP/DXF export
+numpy>=2.0             # spiral maths
+
+# preview rendering and mesh inspection
+trimesh>=4.0
+matplotlib>=3.8
+
+# tests
+pytest>=8.0
