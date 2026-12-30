@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """Solid models for every part in the assembly.
 
 Each public function returns a cadquery.Workplane positioned in the global

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """Pure-maths curve helpers for the roll geometry.
 
 No CAD dependency here on purpose: the spiral maths is the part most likely to

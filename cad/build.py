@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """Build and export the CAD package.
 
     python -m cad.build            # everything

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """Parametric dimensions for the Northstar roll-top wallet.
 
 All units are millimetres. Every downstream module reads from here, so changing

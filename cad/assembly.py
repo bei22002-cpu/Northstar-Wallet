@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """The three product states, built as coloured, named CadQuery assemblies.
 
 States
